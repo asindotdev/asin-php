@@ -68,7 +68,7 @@ trait Operations
     }
 
     /**
-     * Plan and remaining credits. Your plan, the credits left (monthly allowance and packs), how many products you track and the credits they use per month.
+     * Plan and remaining credits. Your plan, the credits left (monthly allowance and packs), how many products you track and the credits they use per month, the credits each alert email costs, the days of history you can read and, on the free plan, the API and MCP requests…
      *
      * `GET /account`
      *
@@ -90,7 +90,7 @@ trait Operations
      * @param array{asin: string, marketplace?: string, days?: int} $params
      *   - asin (required): 10-character ASIN
      *   - marketplace: Amazon store, e.g. com for amazon.com
-     *   - days: History period in days
+     *   - days: History period in days. The free plan reads the last 30: history_days says which period was returned.
      */
     public function getAsinHistory(array $params, ?RequestOptions $options = null): JsonResponse
     {
@@ -124,7 +124,7 @@ trait Operations
      *
      * @param array{id: string, days?: int} $params
      *   - id (required): product_id returned when the product was added
-     *   - days: History period in days
+     *   - days: History period in days. The free plan reads the last 30: history_days says which period was returned.
      */
     public function getProduct(array $params, ?RequestOptions $options = null): JsonResponse
     {
@@ -179,7 +179,7 @@ trait Operations
      * @param array{product: string, marketplace?: string, target_price?: int|float, interval_minutes?: int, wait?: bool} $params
      *   - product (required): ASIN (B09DFCB66S) or Amazon product link
      *   - marketplace: Amazon store, e.g. com for amazon.com. A product link sets it on its own.
-     *   - target_price: Email the owner when the price goes at or below this amount. null removes it.
+     *   - target_price: Email the owner when the price goes at or below this amount (on the free plan, for the first 5 products with an alert). null removes it.
      *   - interval_minutes: Minutes between two checks (1440 = daily). Checks faster than daily need a plan or a credit pack: every 60 minutes with a pack or Starter, 30 with Pro, 5 with…
      *   - wait: Answer once the first check is done (up to 45 seconds)
      */
@@ -192,15 +192,15 @@ trait Operations
     }
 
     /**
-     * Change alerts and checks. Target price, drop alerts, check interval, or pause. Send only what changes.
+     * Change alerts and checks. Target price, drop alerts, check interval, or pause. Send only what changes. On the free plan, alerts (price drop, back in stock, target price) email for the first 5 products added among the active ones with an alert set; the others stay t…
      *
      * `PATCH /products/{id}`
      *
      * @param array{id: string, target_price?: int|float, interval_minutes?: int, alert_on_drop?: bool, paused?: bool} $params
      *   - id (required): product_id returned when the product was added
-     *   - target_price: Email the owner when the price goes at or below this amount. null removes it.
+     *   - target_price: Email the owner when the price goes at or below this amount (on the free plan, for the first 5 products with an alert). null removes it.
      *   - interval_minutes: Minutes between two checks (1440 = daily). Checks faster than daily need a plan or a credit pack: every 60 minutes with a pack or Starter, 30 with Pro, 5 with…
-     *   - alert_on_drop: Email when the price drops or the product is back in stock
+     *   - alert_on_drop: Email when the price drops or the product is back in stock (on the free plan, for the first 5 products with an alert)
      *   - paused: Stop checking (and charging) for now; false resumes
      */
     public function updateProduct(array $params, ?RequestOptions $options = null): JsonResponse

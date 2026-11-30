@@ -11,9 +11,19 @@ use Asin\Exception\SerializationException;
  */
 final class Serializer
 {
+    private static ?\stdClass $explicitNull = null;
+
+    /**
+     * A parameter value sent as JSON `null` in a request body, where `null` values are otherwise omitted.
+     */
+    public static function explicitNull(): \stdClass
+    {
+        return self::$explicitNull ??= new \stdClass();
+    }
+
     /**
      * Fills `{name}` path segments, then returns the query pairs (GET) or JSON body (POST).
-     * On POST the global parameters still go in the query string. `null` values are omitted; `false` and `0` are sent.
+     * `null` values are omitted (send {@see explicitNull()} for a JSON `null`); `false` and `0` are sent.
      *
      * @param array<string, mixed> $params
      *
@@ -41,6 +51,11 @@ final class Serializer
                 if (\array_key_exists($name, $remaining)) {
                     $globals[] = [$name, self::toWireString($name, $remaining[$name])];
                     unset($remaining[$name]);
+                }
+            }
+            foreach ($remaining as $name => $value) {
+                if ($value === self::explicitNull()) {
+                    $remaining[$name] = null;
                 }
             }
 

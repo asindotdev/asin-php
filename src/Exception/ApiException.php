@@ -17,6 +17,8 @@ final class ApiException extends AsinException
         public readonly RawResponse $rawResponse,
         public readonly mixed $responseBody = null,
         public readonly ?string $errorMessage = null,
+        /** The API's error code (such as `insufficient_credits`), or null when the body has none. */
+        public readonly ?string $errorCode = null,
     ) {
         $this->status = $rawResponse->status;
         parent::__construct($errorMessage ?? sprintf('Asin API request failed with status %d.', $rawResponse->status), $rawResponse->status);

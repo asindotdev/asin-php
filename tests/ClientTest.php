@@ -109,6 +109,20 @@ final class ClientTest extends TestCase
         self::assertSame('', (string) $this->http->requests[1]->getBody());
     }
 
+    public function testClearTargetPrice(): void
+    {
+        $response = $this->client->clearTargetPrice('p1');
+        self::assertInstanceOf(JsonResponse::class, $response);
+        $request = $this->http->requests[0];
+        self::assertSame('PATCH', $request->getMethod());
+        self::assertSame('/api/v1/products/p1', $request->getUri()->getPath());
+        self::assertSame('application/json', $request->getHeaderLine('Content-Type'));
+        self::assertSame('{"target_price":null}', (string) $request->getBody());
+        // Other null values are still left out.
+        $this->client->request('PATCH', '/products/{id}', ['id' => 'p1', 'target_price' => null, 'paused' => true]);
+        self::assertSame('{"paused":true}', (string) $this->http->requests[1]->getBody());
+    }
+
     public function testPathParameters(): void
     {
         $this->client->request('GET', '/items/{id}', ['id' => 'a/b c', 'other' => 1]);
@@ -180,6 +194,7 @@ final class ClientTest extends TestCase
             self::assertSame(401, $exception->status);
             self::assertSame('Invalid API Key', $exception->getMessage());
             self::assertSame(['error' => 'Invalid API Key'], $exception->responseBody);
+            self::assertNull($exception->errorCode);
         }
     }
 
@@ -211,11 +226,25 @@ final class ClientTest extends TestCase
     public function testRetriesThenSucceeds(): void
     {
         $this->http->queue(RecordingHttpClient::json(['error' => 'busy'], 503));
-        $this->http->queue(new Response(429, ['Retry-After' => '0', 'Content-Type' => 'application/json'], '{}'));
+        $this->http->queue(new Response(502, ['Retry-After' => '0', 'Content-Type' => 'application/json'], '{}'));
         $this->http->queue(RecordingHttpClient::json(['ok' => true]));
         $response = $this->client->request('GET', '/account');
         self::assertInstanceOf(JsonResponse::class, $response);
         self::assertCount(3, $this->http->requests);
+    }
+
+    public function testRateLimitIsNotRetried(): void
+    {
+        $this->http->queue(new Response(429, ['Retry-After' => '0', 'Content-Type' => 'application/json'], '{"error":{"code":"rate_limited","message":"Too many requests"}}'));
+        $this->http->respondWith(RecordingHttpClient::json(['ok' => true]));
+        try {
+            $this->client->request('GET', '/account');
+            self::fail('Expected ApiException');
+        } catch (ApiException $exception) {
+            self::assertSame(429, $exception->status);
+            self::assertSame('rate_limited', $exception->errorCode);
+        }
+        self::assertCount(1, $this->http->requests);
     }
 
     public function testRetryLimitsAndClientErrors(): void
@@ -272,6 +301,7 @@ final class ClientTest extends TestCase
             self::fail('Expected an API error.');
         } catch (ApiException $error) {
             self::assertSame('No credits left', $error->errorMessage);
+            self::assertSame('insufficient_credits', $error->errorCode);
         }
         $this->client->searchAmazon(['query' => 'wireless earbuds']);
     }

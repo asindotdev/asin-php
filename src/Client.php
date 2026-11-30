@@ -30,14 +30,14 @@ final class Client
     public const DEFAULT_TIMEOUT = 120.0;
     /** Requests in flight at the same time in batch(). */
     public const DEFAULT_CONCURRENCY = 10;
-    /** Retries after a network error or a 408, 429, 500, 502, 503 or 504 response. */
+    /** Retries after a network error or a 408, 500, 502, 503 or 504 response. */
     public const MAX_RETRIES = 3;
     /** Each retry waits this many times longer than the previous one (a Retry-After header wins). */
     public const RETRY_BACKOFF_FACTOR = 1.5;
     /** Seconds before the first retry. */
     public const DEFAULT_RETRY_DELAY = 1.0;
     public const MAX_RETRY_DELAY = 30.0;
-    public const RETRYABLE_STATUSES = [408, 429, 500, 502, 503, 504];
+    public const RETRYABLE_STATUSES = [408, 500, 502, 503, 504];
     public const API_KEY_ENVIRONMENT_VARIABLE = 'ASIN_API_KEY';
     private const ERROR_MESSAGE_KEYS = ['error', 'message', 'error_message', 'detail'];
 
@@ -162,6 +162,20 @@ final class Client
         ksort($results);
 
         return array_values($results);
+    }
+
+    /**
+     * Removes a product's target price: sends `PATCH /products/{id}` with the body `{"target_price": null}`.
+     * {@see updateProduct()} never sends null values, so it cannot do this.
+     *
+     * @param string $id product_id returned when the product was added
+     */
+    public function clearTargetPrice(string $id, ?RequestOptions $options = null): JsonResponse
+    {
+        $response = $this->callOperation('update_product', ['id' => $id, 'target_price' => Serializer::explicitNull()], $options);
+        \assert($response instanceof JsonResponse);
+
+        return $response;
     }
 
     /**
@@ -350,11 +364,15 @@ final class Client
     {
         $decoded = self::decodeJson($raw->body);
         $message = null;
+        $code = null;
         if ($decoded['ok'] && \is_array($decoded['value'])) {
             // The API answers {"error": {"code", "message"}}.
             $nested = $decoded['value']['error'] ?? null;
             if (\is_array($nested) && isset($nested['message']) && \is_string($nested['message'])) {
                 $message = $nested['message'];
+            }
+            if (\is_array($nested) && isset($nested['code']) && \is_string($nested['code'])) {
+                $code = $nested['code'];
             }
             foreach (self::ERROR_MESSAGE_KEYS as $key) {
                 if (isset($decoded['value'][$key]) && \is_string($decoded['value'][$key]) && $decoded['value'][$key] !== '') {
@@ -364,7 +382,7 @@ final class Client
             }
         }
 
-        return new ApiException($raw, $decoded['ok'] ? $decoded['value'] : null, $message);
+        return new ApiException($raw, $decoded['ok'] ? $decoded['value'] : null, $message, $code);
     }
 
     private function decode(RawResponse $raw, string $expected): JsonResponse|BinaryResponse

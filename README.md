@@ -4,7 +4,7 @@ The official PHP SDK for the [Asin](https://www.asin.dev) Amazon price tracking 
 
 Track Amazon prices and products with a scheduled watchlist, price history, offers and alerts.
 
-The SDK exposes **11 methods**, one per documented endpoint (with array-shape PHPDoc for static analysis), plus a generic `request()`. It sends requests through any PSR-18 client and uses Guzzle by default.
+The SDK exposes **11 methods**, one per documented endpoint (with array-shape PHPDoc for static analysis), plus `clearTargetPrice()` and a generic `request()`. It sends requests through any PSR-18 client and uses Guzzle by default.
 
 ## Requirements
 
@@ -38,7 +38,7 @@ Parameter arrays use the names of the [API reference](https://www.asin.dev/docs)
 
 ## HTTP methods
 
-Each method uses the HTTP verb of its endpoint. `GET` and `DELETE` send parameters in the query string; `POST` and `PATCH` send them as a JSON body, except `wait` on `/products/{id}/check`, which stays in the query string. Null values are never sent, so `target_price` cannot be removed through the SDK yet.
+Each method uses the HTTP verb of its endpoint. `GET` and `DELETE` send parameters in the query string; `POST` and `PATCH` send them as a JSON body, except `wait` on `/products/{id}/check`, which stays in the query string. Null values are never sent; to remove a product's target price, call `$client->clearTargetPrice($id)`, which sends `PATCH /products/{id}` with `{"target_price": null}`.
 
 `null` values are omitted, `false` and `0` are sent, and lists repeat the parameter name.
 
@@ -65,14 +65,16 @@ try {
 | `ConfigurationException` | Missing API key, invalid options or unsupported method. |
 | `SerializationException` | A required parameter is missing, unknown or can't be sent. |
 | `TransportException` | Network failure or timeout. |
-| `ApiException` | Non-2xx status (`status`, `errorMessage`, `responseBody`, `rawResponse`). |
+| `ApiException` | Non-2xx status (`status`, `errorCode`, `errorMessage`, `responseBody`, `rawResponse`). |
 | `ResponseDecodingException` | A success response could not be decoded. |
+
+`errorCode` is the API's `error.code`, such as `insufficient_credits`, `product_limit` or `not_found` (`null` when the body has none).
 
 All of them extend `Asin\Exception\AsinException`.
 
 ## Retries
 
-Requests are retried up to 3 times after a network error, a `408`, `429`, `500`, `502`, `503` or `504`. Other statuses, such as `400`, `401`, `402` or `404`, and client-side timeouts are not retried. The delay starts at 1 second and grows 1.5× per retry (capped at 30 seconds); a `Retry-After` header wins.
+Requests are retried up to 3 times after a network error, a `408`, `500`, `502`, `503` or `504`. Other statuses, such as `400`, `401`, `402`, `404` or `429`, and client-side timeouts are not retried: the API's rate limits last until the hour (or the day) is over, and on the free plan every retry would count as a request. The delay starts at 1 second and grows 1.5× per retry (capped at 30 seconds); a `Retry-After` header wins.
 
 ```php
 $client = new Client(null, ['max_retries' => 5, 'retry_delay' => 0.5]);
@@ -100,7 +102,7 @@ foreach ($client->batch($calls, concurrency: 5) as $result) {
 | --- | --- | --- |
 | `Client::DEFAULT_CONCURRENCY` | `10` | Tasks run at the same time by batch |
 | `Client::DEFAULT_TIMEOUT` | `120.0` | Request timeout (seconds) |
-| `Client::MAX_RETRIES` | `3` | Retry attempts after a network error, a 408/429/5xx |
+| `Client::MAX_RETRIES` | `3` | Retry attempts after a network error, a 408/5xx |
 | `Client::RETRY_BACKOFF_FACTOR` | `1.5` | Exponential backoff multiplier |
 | `Client::DEFAULT_RETRY_DELAY` | `1.0` | Delay before the first retry (seconds) |
 
@@ -123,14 +125,14 @@ $client = new Client(null, [
 | `checkProduct()` | POST `/products/{id}/check` | Asks for a check right away (1 credit), at most once per 5 minutes; earlier calls return the product unchanged. A paused product has to be… |
 | `deleteProduct()` | DELETE `/products/{id}` | Removes the product and its price history. |
 | `fetchOffers()` | POST `/offers` | Reads the offers on Amazon for 1 credit, refunded if it doesn't answer. A read made in the last 3 hours, by anyone, is returned instead, fo… |
-| `getAccount()` | GET `/account` | Your plan, the credits left (monthly allowance and packs), how many products you track and the credits they use per month. |
+| `getAccount()` | GET `/account` | Your plan, the credits left (monthly allowance and packs), how many products you track and the credits they use per month, the credits each… |
 | `getAsinHistory()` | GET `/history` | Every price Asin read for an ASIN on a marketplace over the period, whoever tracks it, oldest first, with the lowest, highest and average o… |
 | `getOffers()` | GET `/offers` | Who sells the product and at what price, as last read, cheapest first, with Amazon's own price and the cheapest new and used offers (used i… |
 | `getProduct()` | GET `/products/{id}` | The product's latest state and every price read of the period, oldest first. The history covers every read of this ASIN on this marketplace… |
 | `listProducts()` | GET `/products` | Your watchlist, newest first, with each product's latest state and its recent prices (trend). Filter with asin (and marketplace) to know if… |
 | `searchAmazon()` | GET `/search` | Amazon search results (up to 60, sponsored included), to find the ASIN of a product. Free, limited to 30 searches per hour. |
 | `trackProduct()` | POST `/products` | Adds an ASIN, an Amazon link or a short link (amzn.to, a.co…) to your watchlist. The first check runs in the background within seconds (che… |
-| `updateProduct()` | PATCH `/products/{id}` | Target price, drop alerts, check interval, or pause. Send only what changes. |
+| `updateProduct()` | PATCH `/products/{id}` | Target price, drop alerts, check interval, or pause. Send only what changes. On the free plan, alerts (price drop, back in stock, target pr… |
 
 ## All Asin SDKs
 
@@ -145,6 +147,10 @@ $client = new Client(null, [
 | Java | [`asin-java`](https://github.com/asindotdev/asin-java) | build from source, see its README |
 | CLI | [`@asindev/cli`](https://www.npmjs.com/package/@asindev/cli) | `npm install -g @asindev/cli` |
 | MCP server | [`@asindev/mcp`](https://www.npmjs.com/package/@asindev/mcp) | `npx -y @asindev/mcp` |
+
+## Trademarks
+
+Amazon® is a trademark of Amazon.com, Inc. or its affiliates. Asin is not affiliated with, endorsed or sponsored by Amazon.
 
 ## License
 

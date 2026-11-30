@@ -3,7 +3,7 @@
     "description": "Official PHP SDK for the Asin Amazon price tracking API.",
     "type": "library",
     "keywords": [
-        "amazon-api",
+        "amazon",
         "api",
         "asin",
         "price-history",
