@@ -83,7 +83,7 @@ trait Operations
     }
 
     /**
-     * Price history of any ASIN. Every price Asin read for an ASIN on a marketplace over the period, whoever tracks it, oldest first, with the lowest, highest and average of those prices. A history of more than 5000 points is thinned evenly, keeping its first and last poi…
+     * Price history of any ASIN. Every price Asin read for an ASIN on a marketplace over the period, whoever tracks it, oldest first, with the lowest, highest and average of those prices. A price the store gave in another currency than the marketplace's isn't part of it.…
      *
      * `GET /history`
      *
@@ -177,7 +177,7 @@ trait Operations
      * `POST /products`
      *
      * @param array{product: string, marketplace?: string, target_price?: int|float, interval_minutes?: int, wait?: bool} $params
-     *   - product (required): ASIN (B09DFCB66S) or Amazon product link
+     *   - product (required): ASIN (B09DFCB66S) or Amazon product link.
      *   - marketplace: Amazon store, e.g. com for amazon.com. A product link sets it on its own.
      *   - target_price: Email the owner when the price goes at or below this amount (on the free plan, for the first 5 products with an alert). null removes it.
      *   - interval_minutes: Minutes between two checks (1440 = daily). Checks faster than daily need a plan or a credit pack: every 60 minutes with a pack or Starter, 30 with Pro, 5 with…
