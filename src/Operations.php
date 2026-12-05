@@ -201,7 +201,7 @@ trait Operations
      *   - target_price: Email the owner when the price goes at or below this amount (on the free plan, for the first 5 products with an alert). null removes it.
      *   - interval_minutes: Minutes between two checks (1440 = daily). Checks faster than daily need a plan or a credit pack: every 60 minutes with a pack or Starter, 30 with Pro, 5 with…
      *   - alert_on_drop: Email when the price drops or the product is back in stock (on the free plan, for the first 5 products with an alert)
-     *   - paused: Stop checking (and charging) for now; false resumes
+     *   - paused: Stop checking (and charging) for now; false resumes, unless our team paused it (paused_by_team)
      */
     public function updateProduct(array $params, ?RequestOptions $options = null): JsonResponse
     {
